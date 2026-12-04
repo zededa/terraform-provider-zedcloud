@@ -424,20 +424,28 @@ func readApplicationInstanceAfterWrite(ctx context.Context, d *schema.ResourceDa
 var interruptReadTimeout = 5 * time.Second
 
 // keepInterruptedAppInstance runs when Terraform was interrupted while an
-// instance was being created: during the create request or while its job ran. Returning an error would taint the
-// instance, and the next apply would destroy and re-create it although it is
-// fine. So read it back, on a context that is not cancelled, and when it is
-// there record it in state with a warning. Nothing downstream can run after an
-// interrupt, and the next refresh shows the instance's real state. When the
-// instance cannot be read yet, the resource is tainted as before: its state is
-// unknown.
+// instance was being created: during the create request or while its job ran.
+// Returning an error would taint the instance, and the next apply would
+// destroy and re-create it although it is fine (or still being created). So
+// the resource is never tainted here. Read it back, on a context that is not
+// cancelled, and record what the controller returns. When the instance cannot
+// be read in time (under load, with many creates in flight, it can become
+// visible a few seconds later), keep its id and what the plan said, with a
+// warning. The next refresh then decides: an instance that exists is adopted
+// with its real state, one that does not exist is dropped from state and
+// planned as a plain create, without a destroy. Nothing downstream can run
+// after an interrupt.
 func keepInterruptedAppInstance(d *schema.ResourceData, m interface{}, name string, interrupted error) diag.Diagnostics {
 	ctx, cancel := context.WithTimeout(context.Background(), interruptReadTimeout)
 	defer cancel()
 
 	if diags := readApplicationInstanceAfterWrite(ctx, d, m); diags.HasError() {
-		return append(diag.Errorf("edge application instance %q create: %s. It could not be read back, "+
-			"so it is recorded in state as tainted and the next apply replaces it", name, interrupted), diags...)
+		return diag.Diagnostics{{
+			Severity: diag.Warning,
+			Summary:  fmt.Sprintf("edge application instance %q was recorded in state after the interrupt, but could not be read back yet", name),
+			Detail: fmt.Sprintf("%s. The instance is not tainted. Run terraform plan: if it exists on ZEDCloud it is "+
+				"kept with its real status, otherwise it is created again.", interrupted),
+		}}
 	}
 	return diag.Diagnostics{{
 		Severity: diag.Warning,
