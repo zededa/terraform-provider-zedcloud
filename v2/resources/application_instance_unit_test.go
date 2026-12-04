@@ -47,6 +47,9 @@ type fakeController struct {
 	afterCreate func()
 	// onJobRead runs on every job read (ENG-3127: Ctrl-C while the job runs).
 	onJobRead func()
+	// onInstanceRead runs on every read of an instance by name (ENG-3127:
+	// Ctrl-C while the created instance is read back).
+	onInstanceRead func()
 	// stuckJobs keeps every job IN_PROGRESS.
 	stuckJobs bool
 	// hideReads makes every instance read answer 404, like an instance whose
@@ -171,6 +174,10 @@ func (f *fakeController) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		})
 
 	case r.Method == http.MethodGet && strings.HasPrefix(path, "/v1/apps/instances/name/"):
+		if f.onInstanceRead != nil {
+			f.onInstanceRead()
+			time.Sleep(50 * time.Millisecond) // the client sees the cancellation first
+		}
 		inst, ok := f.instances[strings.TrimPrefix(path, "/v1/apps/instances/name/")]
 		if !ok || f.hideReads {
 			notFound(w)
@@ -625,6 +632,28 @@ func TestApplicationInstance_InterruptedCreateNotYetReadableIsNotTainted(t *test
 				t.Errorf("want one warning that says what happened, got %s", got)
 			}
 		})
+	}
+}
+
+// ENG-3127, found on the hummingbird cluster: Ctrl-C arrives right after the
+// create job completed, before the final read of the instance. That read fails
+// with "context canceled"; returning it tainted the instance and the next plan
+// replaced it.
+func TestApplicationInstance_InterruptedAfterJobCompletedKeepsInstanceInState(t *testing.T) {
+	fc := newFakeController()
+	meta := newFakeMeta(t, fc, true)
+	ctx, ctrlC := context.WithCancel(context.Background())
+	defer ctrlC()
+	fc.onInstanceRead = ctrlC // the interrupt hits the read of the created instance
+	d := newInstanceData(t, "inst-ctrlc3")
+
+	diags := CreateApplicationInstance(ctx, d, meta)
+
+	if diags.HasError() {
+		t.Fatalf("an error taints the instance and the next plan replaces it: %v", diags)
+	}
+	if want := fc.instances["inst-ctrlc3"]["id"]; d.Id() == "" || d.Id() != want {
+		t.Fatalf("state id %q, controller id %v", d.Id(), want)
 	}
 }
 

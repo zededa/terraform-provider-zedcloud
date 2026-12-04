@@ -212,7 +212,14 @@ func CreateApplicationInstance(ctx context.Context, d *schema.ResourceData, m in
 	}
 
 	// The zedcloud API does not return the object, so read it back.
-	return readApplicationInstanceAfterWrite(ctx, d, m)
+	diags := readApplicationInstanceAfterWrite(ctx, d, m)
+	if diags.HasError() && errors.Is(ctx.Err(), context.Canceled) {
+		// Ctrl-C arrived after the job finished, before this read. The
+		// instance exists; an error here would taint it (ENG-3127).
+		return keepInterruptedAppInstance(d, m, name, errors.New(
+			"terraform was interrupted while the created instance was being read back"))
+	}
+	return diags
 }
 
 // projectLookups caches, per provider process, the project of each edge node
