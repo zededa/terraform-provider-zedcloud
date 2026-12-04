@@ -47,6 +47,9 @@ type fakeController struct {
 	afterCreate func()
 	// onJobRead runs on every job read (ENG-3127: Ctrl-C while the job runs).
 	onJobRead func()
+	// onInstanceRead runs on every read of an instance by name (ENG-3127:
+	// Ctrl-C while the created instance is read back).
+	onInstanceRead func()
 	// stuckJobs keeps every job IN_PROGRESS.
 	stuckJobs bool
 	// hideReads makes every instance read answer 404, like an instance whose
@@ -171,6 +174,10 @@ func (f *fakeController) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		})
 
 	case r.Method == http.MethodGet && strings.HasPrefix(path, "/v1/apps/instances/name/"):
+		if f.onInstanceRead != nil {
+			f.onInstanceRead()
+			time.Sleep(50 * time.Millisecond) // the client sees the cancellation first
+		}
 		inst, ok := f.instances[strings.TrimPrefix(path, "/v1/apps/instances/name/")]
 		if !ok || f.hideReads {
 			notFound(w)
@@ -586,29 +593,83 @@ func TestApplicationInstance_InterruptedCreateKeepsInstanceInState(t *testing.T)
 	}
 }
 
-// When the instance cannot be read back its state is unknown: keep the old
-// behaviour (tainted, so nothing is orphaned), with a message that says what
-// happened.
-func TestApplicationInstance_InterruptedCreateNotYetReadableIsTainted(t *testing.T) {
+// ENG-3127 (reopened by Systest, ROB-N04): with many creates in flight one
+// instance is not readable within the short read-back after Ctrl-C. It must
+// still not be tainted, or the next plan replaces it. Its id stays in state
+// with a warning; the next refresh adopts it or, when it does not exist,
+// plans a plain create.
+func TestApplicationInstance_InterruptedCreateNotYetReadableIsNotTainted(t *testing.T) {
 	old := interruptReadTimeout
 	interruptReadTimeout = 100 * time.Millisecond
 	defer func() { interruptReadTimeout = old }()
 
+	for _, when := range []string{"request in flight", "job running"} {
+		t.Run(when, func(t *testing.T) {
+			fc := newFakeController()
+			meta := newFakeMeta(t, fc, true)
+			ctx, ctrlC := context.WithCancel(context.Background())
+			defer ctrlC()
+			if when == "request in flight" {
+				fc.afterCreate = func() { fc.hideReads = true; ctrlC() }
+			} else {
+				fc.stuckJobs = true
+				fc.hideReads = true
+				fc.onJobRead = ctrlC
+			}
+			d := newInstanceData(t, "inst-ctrlc2")
+
+			diags := CreateApplicationInstance(ctx, d, meta)
+
+			if diags.HasError() {
+				t.Fatalf("an error taints the instance and the next plan replaces it: %v", diags)
+			}
+			if d.Id() == "" {
+				t.Fatal("the id must stay in state so the next refresh can adopt the instance")
+			}
+			got := fmt.Sprint(diags)
+			if len(diags) != 1 || diags[0].Severity != diag.Warning ||
+				!strings.Contains(got, "interrupt") || !strings.Contains(got, "not tainted") || strings.Contains(got, "did not finish within") {
+				t.Errorf("want one warning that says what happened, got %s", got)
+			}
+		})
+	}
+}
+
+// ENG-3127, found on the hummingbird cluster: Ctrl-C arrives right after the
+// create job completed, before the final read of the instance. That read fails
+// with "context canceled"; returning it tainted the instance and the next plan
+// replaced it.
+func TestApplicationInstance_InterruptedAfterJobCompletedKeepsInstanceInState(t *testing.T) {
 	fc := newFakeController()
 	meta := newFakeMeta(t, fc, true)
 	ctx, ctrlC := context.WithCancel(context.Background())
 	defer ctrlC()
-	fc.afterCreate = func() { fc.hideReads = true; ctrlC() }
-	d := newInstanceData(t, "inst-ctrlc2")
+	fc.onInstanceRead = ctrlC // the interrupt hits the read of the created instance
+	d := newInstanceData(t, "inst-ctrlc3")
 
 	diags := CreateApplicationInstance(ctx, d, meta)
 
-	if !diags.HasError() || d.Id() == "" {
-		t.Fatalf("want an error with the id kept (tainted), got id %q, diags %v", d.Id(), diags)
+	if diags.HasError() {
+		t.Fatalf("an error taints the instance and the next plan replaces it: %v", diags)
 	}
-	got := fmt.Sprint(diags)
-	if !strings.Contains(got, "interrupted") || !strings.Contains(got, "tainted") || strings.Contains(got, "did not finish within") {
-		t.Errorf("message = %s", got)
+	if want := fc.instances["inst-ctrlc3"]["id"]; d.Id() == "" || d.Id() != want {
+		t.Fatalf("state id %q, controller id %v", d.Id(), want)
+	}
+}
+
+// After the interrupt, the refresh of an instance that was never created drops
+// it from state, so the plan is a create and not a replacement.
+func TestApplicationInstance_RefreshDropsInterruptedInstanceThatDoesNotExist(t *testing.T) {
+	fc := newFakeController()
+	meta := newFakeMeta(t, fc, true)
+	d := newInstanceData(t, "never-created")
+	d.SetId("66666666-6666-4666-8666-666666666666")
+
+	if diags := resourceReadApplicationInstance(context.Background(), d, meta); diags.HasError() {
+		t.Fatalf("refresh: %v", diags)
+	}
+	if d.Id() != "" {
+		t.Fatalf("id = %q, want the resource removed from state", d.Id())
 	}
 }
 
