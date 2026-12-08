@@ -734,6 +734,10 @@ func compareBondAdaptersForDiffSuppress(a, b []*models.BondAdapter) (bool, strin
 			reason = "Arp mismatch: one is nil, other is not"
 			return false
 		}
+		if ok, miiReason := miiMonitorsEqual(x.Mii, y.Mii); !ok {
+			reason = miiReason
+			return false
+		}
 		ok, ifaceReason := compareSysInterfaceIgnoringAutoFields(x.Interface, y.Interface)
 		if !ok {
 			reason = fmt.Sprintf("Interface mismatch: %s", ifaceReason)

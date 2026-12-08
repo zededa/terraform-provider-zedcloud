@@ -8,7 +8,7 @@ bondadapter:
           - ethernet4
       bondmode: BOND_MODE_802_3AD
       lacprate: LACP_RATE_FAST
-      arp:
+      mii:
           interval: 1
     - logicallabel: bondTest2
       lowerlayernames:
