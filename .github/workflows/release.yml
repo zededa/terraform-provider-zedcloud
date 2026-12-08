@@ -52,3 +52,7 @@ jobs:
           GPG_FINGERPRINT: ${{ steps.import_gpg.outputs.fingerprint }}
           # GitHub sets this automatically
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Build the tag that triggered the run. When two tags point at one
+          # commit (a release candidate and its final release), goreleaser picks
+          # the candidate, builds its version and fails uploading to its release.
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
