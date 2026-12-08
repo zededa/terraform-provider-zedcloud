@@ -54,16 +54,27 @@ jobs:
       with:
         go-version: 1.21
 
-    # Without a `terraform` on PATH (or TF_ACC_TERRAFORM_PATH) the SDK test
-    # driver (hc-install) downloads the LATEST Terraform from
-    # releases.hashicorp.com on every run. Install a pinned version instead; it is
-    # found on PATH, so nothing is fetched at test time. The pin is a release
-    # published before the 2026-12-05 HashiCorp release-key theft.
-    - name: Set up Terraform
-      uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+    # Run the acceptance suite on OpenTofu, as e2e.yml does. Left alone, the SDK
+    # test driver (hc-install) downloads the LATEST Terraform from
+    # releases.hashicorp.com at test time, unpinned and verified against
+    # HashiCorp's release signing keys (stolen 2026-12-05). OpenTofu is never
+    # discovered on its own, hence TF_ACC_TERRAFORM_PATH below.
+    - name: Set up OpenTofu
+      uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1
       with:
-        terraform_version: 1.17.2
-        terraform_wrapper: false
+        tofu_version: 1.13.11
+        tofu_wrapper: false
+
+    - name: Point the acceptance driver at OpenTofu
+      run: |
+        set -euo pipefail
+        echo "TF_ACC_TERRAFORM_PATH=$(command -v tofu)" >> "$GITHUB_ENV"
+        # None of the fixtures declare required_providers, so the SDK registers
+        # the in-process provider under the legacy implied address, and
+        # OpenTofu accepts the legacy "-" namespace only under its own hostname
+        # (see the note in e2e.yml). This overrides just the hostname.
+        echo "TF_ACC_PROVIDER_HOST=registry.opentofu.org" >> "$GITHUB_ENV"
+        tofu version
 
     - name: Install dependencies
       run: cd ./v2 && go mod tidy && cd -
