@@ -54,6 +54,17 @@ jobs:
       with:
         go-version: 1.21
 
+    # Without a `terraform` on PATH (or TF_ACC_TERRAFORM_PATH) the SDK test
+    # driver (hc-install) downloads the LATEST Terraform from
+    # releases.hashicorp.com on every run. Install a pinned version instead; it is
+    # found on PATH, so nothing is fetched at test time. The pin is a release
+    # published before the 2026-12-05 HashiCorp release-key theft.
+    - name: Set up Terraform
+      uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+      with:
+        terraform_version: 1.17.2
+        terraform_wrapper: false
+
     - name: Install dependencies
       run: cd ./v2 && go mod tidy && cd -
 
