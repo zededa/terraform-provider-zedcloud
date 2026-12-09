@@ -136,10 +136,11 @@ func SetClusterSubResourceData(m []*models.ClusterConfigSummary) (d []*map[strin
 func ClusterSchema() map[string]*schema.Schema {
 	return map[string]*schema.Schema{
 		"cluster_prefix": {
-			Description: `A cluster prefix. The default is: 10.244.244.2/28`,
-			Type:        schema.TypeString,
-			Optional:    true,
-			Default:     "10.244.244.2/28",
+			Description:      `A cluster prefix. The default is: 10.244.244.0/28`,
+			Type:             schema.TypeString,
+			Optional:         true,
+			Default:          "10.244.244.0/28",
+			DiffSuppressFunc: diffSuppressClusterPrefix,
 		},
 
 		"description": {
