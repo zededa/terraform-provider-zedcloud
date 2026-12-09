@@ -179,8 +179,12 @@ jobs:
     
     steps:
       - name: Setup Terraform & OpenTofu
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
         with:
+          # Pinned to a release published before the 2026-12-05 HashiCorp
+          # release-key theft; do not float to latest until HashiCorp confirms
+          # key rotation.
+          terraform_version: 1.17.2
           terraform_wrapper: false
       - uses: opentofu/setup-opentofu@v1
         with:
