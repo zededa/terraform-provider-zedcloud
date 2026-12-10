@@ -218,6 +218,9 @@ func UpdateCluster(ctx context.Context, d *schema.ResourceData, m interface{}) d
 		log.Printf("[TRACE] edge node cluster update error: %s", spew.Sdump(err))
 		if ds, ok := ZsrvResponderToDiags(err); ok {
 			diags = append(diags, ds...)
+			if isVersionMismatch(err) {
+				diags = append(diags, versionMismatchDiag("edge node cluster"))
+			}
 			return diags
 		}
 

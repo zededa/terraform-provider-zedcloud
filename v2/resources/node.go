@@ -430,6 +430,9 @@ func UpdateNode(ctx context.Context, d *schema.ResourceData, m interface{}) diag
 		log.Printf("[TRACE] edge node update error: %s", spew.Sdump(err))
 		if ds, ok := ZsrvResponderToDiags(err); ok {
 			diags = append(diags, ds...)
+			if isVersionMismatch(err) {
+				diags = append(diags, versionMismatchDiag("edge node"))
+			}
 			return diags
 		}
 
