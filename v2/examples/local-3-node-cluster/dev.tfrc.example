@@ -1,0 +1,17 @@
+# Use with: export TF_CLI_CONFIG_FILE=$PWD/dev.tfrc
+# Copy to dev.tfrc and adjust the paths.
+provider_installation {
+  # Directory that holds a terraform-provider-zedcloud binary built from the
+  # branch under test: (cd v2 && go build -o /path/to/bin/terraform-provider-zedcloud .)
+  dev_overrides {
+    "zededa/zedcloud" = "/path/to/bin"
+  }
+  # terraform-provider-zedamigo is installed locally, not in a registry.
+  filesystem_mirror {
+    path    = "/Users/<you>/.terraform.d/plugins"
+    include = ["localhost/*/*"]
+  }
+  direct {
+    exclude = ["localhost/*/*"]
+  }
+}
