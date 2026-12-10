@@ -12,10 +12,10 @@ import (
 	"github.com/zededa/terraform-provider-zedcloud/v2/schemas"
 )
 
-// ENG-3196: the controller now stores a cluster prefix normalized to
-// a.b.c.0/mask, and the provider default moved from 10.244.244.2/28 to
-// 10.244.244.0/28. Neither may leave a cluster with a plan that never goes
-// clean.
+// ENG-3196: the controller now stores a cluster prefix normalized to the
+// network it names (host bits cleared), and the provider default moved from
+// 10.244.244.2/28 to 10.244.244.0/28. Neither may leave a cluster with a plan
+// that never goes clean.
 func TestEdgeNodeCluster_ClusterPrefixDiff(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -27,7 +27,8 @@ func TestEdgeNodeCluster_ClusterPrefixDiff(t *testing.T) {
 		// Created before the change, under the old default.
 		{name: "old cluster, prefix unset", stored: "10.244.244.2/28"},
 		{name: "old default written explicitly", stored: "10.244.244.0/28", config: "10.244.244.2/28"},
-		{name: "normalized by the controller", stored: "10.1.1.0/28", config: "10.1.1.16/28"},
+		{name: "normalized by the controller", stored: "10.1.1.200/29", config: "10.1.1.201/29"},
+		{name: "network not on .0 is still a diff", stored: "10.1.1.0/28", config: "10.1.1.16/28", wantDiff: true},
 		{name: "different network is still a diff", stored: "10.244.244.0/28", config: "10.1.1.0/28", wantDiff: true},
 		{name: "different mask is still a diff", stored: "10.244.244.0/28", config: "10.244.244.0/24", wantDiff: true},
 	}
@@ -47,7 +48,7 @@ func TestEdgeNodeCluster_ClusterPrefixDiff(t *testing.T) {
 		s := *broken["cluster_prefix"]
 		s.DiffSuppressFunc = nil
 		broken["cluster_prefix"] = &s
-		if clusterPrefixDiff(t, broken, "10.1.1.0/28", "10.1.1.16/28") == nil {
+		if clusterPrefixDiff(t, broken, "10.1.1.200/29", "10.1.1.201/29") == nil {
 			t.Fatal("negative control produced no diff; the test is not measuring the suppression")
 		}
 	})
