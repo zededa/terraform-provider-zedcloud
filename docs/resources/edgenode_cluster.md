@@ -27,7 +27,7 @@ description: |-
 - `cluster_prefix` (String) A cluster prefix. The default is: 10.244.244.0/28
 - `description` (String) Detailed description of the cluster
 - `tags` (Map of String) Tags are name/value pairs that enable you to categorize resources. Tag names are case insensitive with max_length 512 and min_length 3. Tag values are case sensitive with max_length 256 and min_length 3.
-- `title` (String) User defined title of the cluster. Title can be changed at any time
+- `title` (String) User defined title of the cluster. Title can be changed at any time. If omitted, the controller sets it to the cluster name.
 
 ### Read-Only
 

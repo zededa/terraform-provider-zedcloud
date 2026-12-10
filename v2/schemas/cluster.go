@@ -187,9 +187,13 @@ func ClusterSchema() map[string]*schema.Schema {
 		},
 
 		"title": {
-			Description: `User defined title of the cluster. Title can be changed at any time`,
-			Type:        schema.TypeString,
-			Optional:    true,
+			Description: `User defined title of the cluster. Title can be changed at any time. ` +
+				`If omitted, the controller sets it to the cluster name.`,
+			Type:     schema.TypeString,
+			Optional: true,
+			// The controller fills in title (= name) when it is omitted. Without
+			// Computed, Terraform plans to clear it on every apply (ENG-2764).
+			Computed: true,
 		},
 
 		// Once nodes are members of an edge-node cluster, EVE-OS must be
