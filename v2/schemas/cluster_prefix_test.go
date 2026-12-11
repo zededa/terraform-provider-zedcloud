@@ -17,7 +17,10 @@ func TestDiffSuppressClusterPrefix(t *testing.T) {
 		// provider default, compared against the new default.
 		{name: "stored old default vs new default", old: "10.244.244.2/28", new: "10.244.244.0/28", want: true},
 		// The controller normalized what the configuration sent.
-		{name: "normalized by the controller", old: "10.1.1.0/28", new: "10.1.1.16/28", want: true},
+		{name: "normalized by the controller", old: "10.1.1.200/29", new: "10.1.1.201/29", want: true},
+		// A network that does not start at .0 is its own network.
+		{name: "different network, same third octet", old: "10.1.1.0/28", new: "10.1.1.16/28", want: false},
+		{name: "IPv6 is never suppressed", old: "fd00::/64", new: "fd00::1/64", want: false},
 		{name: "different network", old: "10.244.244.0/28", new: "10.244.245.0/28", want: false},
 		{name: "different mask", old: "10.244.244.0/28", new: "10.244.244.0/24", want: false},
 		{name: "unset in configuration", old: "10.244.244.0/28", new: "", want: false},
