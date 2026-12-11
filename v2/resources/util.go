@@ -1,6 +1,7 @@
 package resources
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -118,4 +119,45 @@ func ZsrvResponderToDiags(intf interface{}) (diag.Diagnostics, bool) {
 	}
 
 	return diags, true
+}
+
+// isVersionMismatch reports whether a zedcloud API error is the optimistic-lock
+// rejection (HTTP 409 "Version mismatch").
+func isVersionMismatch(err interface{}) bool {
+	responder, ok := err.(ZsrvResponder)
+	if !ok {
+		return false
+	}
+	payload := responder.GetPayload()
+	if payload == nil {
+		return false
+	}
+	if payload.HTTPStatusCode == http.StatusConflict {
+		return true
+	}
+	if strings.Contains(strings.ToLower(payload.HTTPStatusMsg), "version mismatch") {
+		return true
+	}
+	for _, e := range payload.Error {
+		if e != nil && strings.Contains(strings.ToLower(e.Details), "version mismatch") {
+			return true
+		}
+	}
+	return false
+}
+
+// versionMismatchDiag explains a 409 "Version mismatch" in terms of what the
+// user can act on. The raw API message does not say that the cause is usually
+// another change to a related object, which sends people hunting for a problem
+// in the resource that reported it (ENG-2764).
+func versionMismatchDiag(kind string) diag.Diagnostic {
+	return diag.Diagnostic{
+		Severity: diag.Error,
+		Summary:  fmt.Sprintf("%s was modified concurrently (HTTP 409 Version mismatch)", kind),
+		Detail: "The controller rejected the update because the object's version changed after Terraform read it. " +
+			"This usually means that another resource in the same apply updated a related object at the same time " +
+			"(for example an edge node cluster and one of its member nodes), or that the object was changed outside " +
+			"Terraform. Run terraform apply again. If it keeps happening, check the plan for unexpected changes to " +
+			"the related cluster or node, such as attributes planned to change on every apply.",
+	}
 }

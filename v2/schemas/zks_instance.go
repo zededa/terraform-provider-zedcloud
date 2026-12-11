@@ -140,9 +140,10 @@ func SetZksInstanceSubResourceData(m []*models.ZksInstance) (d []*map[string]int
 func ZksInstanceSchema() map[string]*schema.Schema {
 	return map[string]*schema.Schema{
 		"cluster_prefix": {
-			Description: `Cluster prefix for the ZKS instance`,
-			Type:        schema.TypeString,
-			Optional:    true,
+			Description:      `Cluster prefix for the ZKS instance`,
+			Type:             schema.TypeString,
+			Optional:         true,
+			DiffSuppressFunc: diffSuppressClusterPrefix,
 		},
 
 		"description": {

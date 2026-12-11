@@ -24,10 +24,10 @@ description: |-
 ### Optional
 
 - `base_image` (Block List, Max: 1) The EVE-OS image the cluster should run. Changing image_name starts a cluster-scoped, rolling upgrade: the controller upgrades the member nodes one at a time, migrating workloads between them. The apply returns as soon as the rollout has been accepted, not when it has finished -- watch upgrade_status for progress. Do NOT set base_image on the zedcloud_edgenode resources of clustered nodes; the controller rejects a per-node base image for a cluster member. (see [below for nested schema](#nestedblock--base_image))
-- `cluster_prefix` (String) A cluster prefix. The default is: 10.244.244.2/28
+- `cluster_prefix` (String) A cluster prefix. The default is: 10.244.244.0/28
 - `description` (String) Detailed description of the cluster
 - `tags` (Map of String) Tags are name/value pairs that enable you to categorize resources. Tag names are case insensitive with max_length 512 and min_length 3. Tag values are case sensitive with max_length 256 and min_length 3.
-- `title` (String) User defined title of the cluster. Title can be changed at any time
+- `title` (String) User defined title of the cluster. Title can be changed at any time. If omitted, the controller sets it to the cluster name.
 
 ### Read-Only
 

@@ -242,7 +242,7 @@ resource "zedcloud_edgenode" "test_tf_provider" {
 		lower_layer_names = ["ethernet2", "ethernet4"]
 		bond_mode         = "BOND_MODE_802_3AD"
 		lacp_rate         = "LACP_RATE_FAST"
-		arp {
+		mii {
 			interval = 1
 		}
 		interface {

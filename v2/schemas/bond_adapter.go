@@ -311,6 +311,10 @@ func CompareBondAdapterLists(a, b []*models.BondAdapter) (bool, string) {
 			reason = "Arp mismatch: one is nil, other is not"
 			return false
 		}
+		if ok, miiReason := miiMonitorsEqual(x.Mii, y.Mii); !ok {
+			reason = miiReason
+			return false
+		}
 		return true
 	})
 	return equal, reason
@@ -327,4 +331,23 @@ func GetBondAdapterPropertyFields() (t []string) {
 		"lower_layer_names",
 		"mii",
 	}
+}
+
+// miiMonitorsEqual compares two MII monitor settings, treating a missing block
+// as all zeros: a bond configured without link monitoring may come back from
+// the API with a zero MII block, and that must not count as a change. Any
+// difference in interval, updelay or downdelay does.
+func miiMonitorsEqual(x, y *models.MIIMonitor) (bool, string) {
+	var zero models.MIIMonitor
+	if x == nil {
+		x = &zero
+	}
+	if y == nil {
+		y = &zero
+	}
+	if x.Interval != y.Interval || x.Updelay != y.Updelay || x.Downdelay != y.Downdelay {
+		return false, fmt.Sprintf("Mii mismatch: interval/updelay/downdelay %d/%d/%d vs %d/%d/%d",
+			x.Interval, x.Updelay, x.Downdelay, y.Interval, y.Updelay, y.Downdelay)
+	}
+	return true, ""
 }

@@ -136,10 +136,11 @@ func SetClusterSubResourceData(m []*models.ClusterConfigSummary) (d []*map[strin
 func ClusterSchema() map[string]*schema.Schema {
 	return map[string]*schema.Schema{
 		"cluster_prefix": {
-			Description: `A cluster prefix. The default is: 10.244.244.2/28`,
-			Type:        schema.TypeString,
-			Optional:    true,
-			Default:     "10.244.244.2/28",
+			Description:      `A cluster prefix. The default is: 10.244.244.0/28`,
+			Type:             schema.TypeString,
+			Optional:         true,
+			Default:          "10.244.244.0/28",
+			DiffSuppressFunc: diffSuppressClusterPrefix,
 		},
 
 		"description": {
@@ -186,9 +187,13 @@ func ClusterSchema() map[string]*schema.Schema {
 		},
 
 		"title": {
-			Description: `User defined title of the cluster. Title can be changed at any time`,
-			Type:        schema.TypeString,
-			Optional:    true,
+			Description: `User defined title of the cluster. Title can be changed at any time. ` +
+				`If omitted, the controller sets it to the cluster name.`,
+			Type:     schema.TypeString,
+			Optional: true,
+			// The controller fills in title (= name) when it is omitted. Without
+			// Computed, Terraform plans to clear it on every apply (ENG-2764).
+			Computed: true,
 		},
 
 		// Once nodes are members of an edge-node cluster, EVE-OS must be
